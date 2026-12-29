@@ -1,0 +1,95 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ssh — climenu</title><style>:root{font-family:system-ui,sans-serif;color-scheme:light dark}body{max-width:72rem;margin:auto;padding:2rem}#search{box-sizing:border-box;width:100%;font:inherit;padding:.8rem;margin:1rem 0}.flags{display:grid;grid-template-columns:repeat(auto-fit,minmax(20rem,1fr));gap:1rem}.flag{border:1px solid currentColor;border-radius:.7rem;padding:1rem}.flag header{display:flex;gap:1rem;justify-content:space-between}.syntax{font-weight:700}.source{font-size:.75rem;border:1px solid currentColor;border-radius:1rem;padding:.1rem .4rem}.example{display:block;margin-top:.7rem}</style><style>body{max-width:56rem;line-height:1.5;padding:clamp(1rem,4vw,2rem)}h1{margin-bottom:.25rem}h3,h4,p{margin:.65rem 0}h4{font-size:1.2rem}#discovery{display:block;box-sizing:border-box;width:100%;padding:.7rem;font:inherit;margin:.35rem 0 1rem}summary,button{cursor:pointer}summary{padding:.65rem .25rem}.operation{border-top:1px solid GrayText}small{display:block;font-size:1rem;margin-inline-start:1.1rem}.situations{margin:0 0 1rem 1rem}.route{border-left:2px solid GrayText;padding-left:.7rem;margin:.4rem 0}.route section{max-width:65ch}dl{margin:.75rem 0}dt{font-weight:bold}dd{margin:0 0 .55rem}.example{white-space:pre-wrap;overflow-wrap:anywhere}button{font:inherit;padding:.4rem .8rem;margin:.8rem 0}#options{margin-top:1.5rem}[hidden]{display:none!important}</style></head><body><h1>ssh</h1><main><label for='discovery'>Find an operation</label><input type='search' id='discovery' value='ssh' autocomplete='off' spellcheck='false'><p>Try ssh, a filename such as work.pub, or “sign in with a key”. Browsing only shows descriptions.</p><p id='no-match' role='status' hidden>No matching operation. Clear the search to browse all tasks.</p>
+<details class='operation' id='ssh-shell'><summary><strong>Open a remote shell</strong><small>Work interactively on the remote machine using an accepted login.</small></summary><i data-topic='ssh'></i><i data-goal='open a remote shell'></i><div class='situations'><h3>What do you know?</h3>
+<details class='route'><summary>I can already sign in</summary>
+<section><h4>Open a remote shell</h4><dl>
+<dt>Prerequisite</dt><dd>You know the account, host and an accepted way to sign in.</dd>
+<dt>On this device</dt><dd>Opens an interactive client. The first connection can prompt to record the server host key.</dd>
+<dt>On the remote account</dt><dd>Starts a shell on that account.</dd>
+<dt>What to look for</dt><dd>Verify the server fingerprint with a trusted source when first prompted. An account password is sufficient for this route.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ssh -p 22 reader@host.example</code><p>Source: OpenSSH ssh(1), AUTHENTICATION; ssh_config(5), IdentityFile, PreferredAuthentications and ControlPath</p></details></section></details></div></details>
+<details class='operation' id='ssh-key-login'><summary><strong>Sign in with a key</strong><small>Use a key for this account next time. Start with what you know about the device and the account.</small></summary><i data-topic='ssh'></i><i data-goal='sign in with a key'></i><i data-goal='sign in next time with a key'></i><i data-goal='key authentication'></i><i data-goal='switch from password to key'></i><i data-suffix='.pub'></i><i data-object='ssh public key'></i><div class='situations'><h3>What do you know?</h3>
+<details class='route'><summary>I haven&#39;t looked for keys yet</summary>
+<section><h4>Look for a local key</h4><dl>
+<dt>Prerequisite</dt><dd>Start on the device you will sign in from.</dd>
+<dt>On this device</dt><dd>Lists filenames in your SSH directory. A key may also live elsewhere.</dd>
+<dt>On the remote account</dt><dd>None.</dd>
+<dt>What to look for</dt><dd>A .pub file identifies a candidate. Check which private key you can use before asking what the account accepts.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ls -a ~/.ssh</code><p>Source: OpenSSH ssh-keygen(1), -f, -l, -t and -y</p></details></section></details>
+<details class='route'><summary>I have no suitable key</summary>
+<section><h4>Create a key pair on this device</h4><dl>
+<dt>Prerequisite</dt><dd>Choose an unused filename in your SSH directory. Decline any overwrite prompt.</dd>
+<dt>On this device</dt><dd>Writes the private key (work) and public half (work.pub). An optional passphrase protects the private file.</dd>
+<dt>On the remote account</dt><dd>None.</dd>
+<dt>What to look for</dt><dd>Record the new public fingerprint. You can now select this identity and check whether the account accepts it.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ssh-keygen -t ed25519 -f ~/.ssh/work</code><code class="example">ssh-keygen -lf ~/.ssh/work.pub</code><p>Source: OpenSSH ssh-keygen(1), -f, -l, -t and -y</p></details></section></details>
+<details class='route'><summary>I recognize a .pub file</summary>
+<section><h4>Find the matching private key</h4><dl>
+<dt>Prerequisite</dt><dd>You recognize the public file. Its matching private half must be available on the signing device.</dd>
+<dt>On this device</dt><dd>Compares public fingerprints locally. An encrypted private key may ask for its local passphrase.</dd>
+<dt>On the remote account</dt><dd>None.</dd>
+<dt>What to look for</dt><dd>When the fingerprints match, choose the situation for a selected key. If you have no usable private key, choose the new-key route.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ssh-keygen -lf ~/.ssh/work.pub</code><code class="example">ssh-keygen -y -f ~/.ssh/work | ssh-keygen -lf -</code><p>Source: OpenSSH ssh-keygen(1), -f, -l, -t and -y</p></details></section></details>
+<details class='route'><summary>I have several keys to choose from</summary>
+<section><h4>Choose the identity you want to use</h4><dl>
+<dt>Prerequisite</dt><dd>You have several candidate keys. Inspect the fingerprint of each public key.</dd>
+<dt>On this device</dt><dd>Reads the selected public file and derives the public half from its private file for comparison.</dd>
+<dt>On the remote account</dt><dd>None.</dd>
+<dt>What to look for</dt><dd>The two SHA256 fingerprints should match. Repeat for another filename if needed. This establishes a local pair.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ssh-keygen -lf ~/.ssh/work.pub</code><code class="example">ssh-keygen -y -f ~/.ssh/work | ssh-keygen -lf -</code><p>Source: OpenSSH ssh-keygen(1), -f, -l, -t and -y</p></details></section></details>
+<details class='route'><summary>I selected a key; acceptance is unknown</summary>
+<section><h4>Test a fresh login with the selected key</h4><dl>
+<dt>Prerequisite</dt><dd>Use the direct hostname, port, account and matching private file. This example bypasses SSH configuration. Check the server fingerprint separately.</dd>
+<dt>On this device</dt><dd>Opens a fresh connection. A local key passphrase unlocks the private file. First use may record the server host key.</dd>
+<dt>On the remote account</dt><dd>Attempts public-key authentication and requests a shell. No account password fallback is enabled.</dd>
+<dt>What to look for</dt><dd>Compare the accepted and signing fingerprint in verbose output to the public fingerprint, then look for authentication using publickey on this connection. A key offer, password login or exit code alone leaves acceptance unknown. Leave the shell with exit.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ssh-keygen -lf ~/.ssh/work.pub</code><code class="example">ssh -vvv -F /dev/null -S none -o IdentitiesOnly=yes -o IdentityAgent=none -o CertificateFile=none -o PreferredAuthentications=publickey -o &#39;IdentityFile=~/.ssh/work&#39; -p 22 reader@host.example</code><p>Source: OpenSSH ssh(1), AUTHENTICATION; ssh_config(5), IdentityFile, PreferredAuthentications and ControlPath</p></details></section></details>
+<details class='route'><summary>This key needs enrollment; I have an authorized login</summary>
+<section><h4>Enroll the public half for this account</h4><dl>
+<dt>Prerequisite</dt><dd>The account permits key login, this key needs enrollment, you have an authorized login, and ssh-copy-id is installed.</dd>
+<dt>On this device</dt><dd>Reads the selected .pub file and connects. Keep its private half here.</dd>
+<dt>On the remote account</dt><dd>May add that public key to reader&#39;s authorized keys on host.example.</dd>
+<dt>What to look for</dt><dd>An enrollment attempt is grounds to test a fresh login. The login used to install the key may have used your account password.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ssh-copy-id -i ~/.ssh/work.pub -p 22 reader@host.example</code><p>Source: ssh-copy-id(1), DESCRIPTION and -i</p></details></section></details>
+<details class='route'><summary>This key needs enrollment through an administrator</summary>
+<section><h4>Ask the account administrator to enroll it</h4><dl>
+<dt>Prerequisite</dt><dd>Key login is permitted. Use this path if you need an administrator or your client lacks ssh-copy-id.</dd>
+<dt>On this device</dt><dd>Displays the public line to send by the account&#39;s approved route.</dd>
+<dt>On the remote account</dt><dd>The administrator can authorize that line for reader on host.example.</dd>
+<dt>What to look for</dt><dd>After the administrator confirms enrollment, test the chosen key on a fresh connection.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">cat ~/.ssh/work.pub</code><code class="example">ssh-keygen -lf ~/.ssh/work.pub</code><p>Source: OpenSSH sshd(8), AUTHORIZED_KEYS FILE FORMAT</p></details></section></details>
+<details class='route'><summary>Enrollment was attempted</summary>
+<section><h4>Test a fresh login with the selected key</h4><dl>
+<dt>Prerequisite</dt><dd>Use the direct hostname, port, account and matching private file. This example bypasses SSH configuration. Check the server fingerprint separately.</dd>
+<dt>On this device</dt><dd>Opens a fresh connection. A local key passphrase unlocks the private file. First use may record the server host key.</dd>
+<dt>On the remote account</dt><dd>Attempts public-key authentication and requests a shell. No account password fallback is enabled.</dd>
+<dt>What to look for</dt><dd>Compare the accepted and signing fingerprint in verbose output to the public fingerprint, then look for authentication using publickey on this connection. A key offer, password login or exit code alone leaves acceptance unknown. Leave the shell with exit.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ssh-keygen -lf ~/.ssh/work.pub</code><code class="example">ssh -vvv -F /dev/null -S none -o IdentitiesOnly=yes -o IdentityAgent=none -o CertificateFile=none -o PreferredAuthentications=publickey -o &#39;IdentityFile=~/.ssh/work&#39; -p 22 reader@host.example</code><p>Source: OpenSSH ssh(1), AUTHENTICATION; ssh_config(5), IdentityFile, PreferredAuthentications and ControlPath</p></details></section></details>
+<details class='route'><summary>I signed in with the account password</summary>
+<section><h4>Test a fresh login with the selected key</h4><dl>
+<dt>Prerequisite</dt><dd>Use the direct hostname, port, account and matching private file. This example bypasses SSH configuration. Check the server fingerprint separately.</dd>
+<dt>On this device</dt><dd>Opens a fresh connection. A local key passphrase unlocks the private file. First use may record the server host key.</dd>
+<dt>On the remote account</dt><dd>Attempts public-key authentication and requests a shell. No account password fallback is enabled.</dd>
+<dt>What to look for</dt><dd>Compare the accepted and signing fingerprint in verbose output to the public fingerprint, then look for authentication using publickey on this connection. A key offer, password login or exit code alone leaves acceptance unknown. Leave the shell with exit.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ssh-keygen -lf ~/.ssh/work.pub</code><code class="example">ssh -vvv -F /dev/null -S none -o IdentitiesOnly=yes -o IdentityAgent=none -o CertificateFile=none -o PreferredAuthentications=publickey -o &#39;IdentityFile=~/.ssh/work&#39; -p 22 reader@host.example</code><p>Source: OpenSSH ssh(1), AUTHENTICATION; ssh_config(5), IdentityFile, PreferredAuthentications and ControlPath</p></details></section></details>
+<details class='route'><summary>This key authenticated this account on a fresh connection</summary>
+<section><h4>Connect with the accepted key</h4><dl>
+<dt>Prerequisite</dt><dd>You observed this key authenticate a fresh session for this account, host and port.</dd>
+<dt>On this device</dt><dd>Uses the selected private file. It can prompt for its passphrase.</dd>
+<dt>On the remote account</dt><dd>Opens the account&#39;s shell if the key is still accepted.</dd>
+<dt>What to look for</dt><dd>If a later login fails, revisit verification. Server policy and authorization can change.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ssh -F /dev/null -S none -o IdentitiesOnly=yes -o IdentityAgent=none -o CertificateFile=none -o PreferredAuthentications=publickey -o &#39;IdentityFile=~/.ssh/work&#39; -p 22 reader@host.example</code><p>Source: OpenSSH ssh(1), AUTHENTICATION; ssh_config(5), IdentityFile, PreferredAuthentications and ControlPath</p></details></section></details>
+<details class='route'><summary>This account disallows key login</summary>
+<section><h4>Check the account&#39;s permitted sign-in methods</h4><dl>
+<dt>Prerequisite</dt><dd>The account administrator reports that public-key login is disabled for this destination.</dd>
+<dt>On this device</dt><dd>Displays the local client configuration. It cannot establish the server policy.</dd>
+<dt>On the remote account</dt><dd>None. Only the account operator can confirm or change server policy.</dd>
+<dt>What to look for</dt><dd>Use an approved login method or ask the operator whether they can enable public-key authentication.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ssh -G -p 22 reader@host.example</code><p>Source: OpenSSH ssh(1), AUTHENTICATION; ssh_config(5), IdentityFile, PreferredAuthentications and ControlPath</p></details></section></details></div></details>
+<details class='operation' id='ssh-command'><summary><strong>Run one remote command</strong><small>Get a result from that machine and return to your prompt.</small></summary><i data-topic='ssh'></i><i data-goal='run one remote command'></i><div class='situations'><h3>What do you know?</h3>
+<details class='route'><summary>I can already sign in</summary>
+<section><h4>Run one remote command</h4><dl>
+<dt>Prerequisite</dt><dd>Your account permits remote commands.</dd>
+<dt>On this device</dt><dd>Displays the command output here.</dd>
+<dt>On the remote account</dt><dd>Runs hostname under the named account and ends the session.</dd>
+<dt>What to look for</dt><dd>Read the remote hostname in the output.</dd></dl>
+<details class='commands'><summary>Inspect commands</summary><p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p><code class="example">ssh -p 22 reader@host.example hostname</code><p>Source: OpenSSH ssh(1), AUTHENTICATION; ssh_config(5), IdentityFile, PreferredAuthentications and ControlPath</p></details></section></details></div></details><button type='button' id='resume'>Return to typing</button></main><script>(()=>{const input=document.querySelector('#discovery');const cards=[...document.querySelectorAll('.operation')];function filter(){const q=input.value.trim().toLowerCase();let count=0;for(const card of cards){const hit=!q||[...card.querySelectorAll('i')].some(e=>e.dataset.topic===q||e.dataset.object===q||(e.dataset.goal&&(e.dataset.goal.includes(q)||q.includes(e.dataset.goal)))||(e.dataset.suffix&&q.endsWith(e.dataset.suffix)));card.hidden=!hit;if(hit)count++;}document.querySelector('#no-match').hidden=count!==0;}function resume(){for(const d of document.querySelectorAll('.operation[open],.operation details[open]'))d.open=false;input.focus();}input.addEventListener('input',filter);document.querySelector('#resume').onclick=resume;document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();resume();}});for(const card of cards){for(const d of card.querySelectorAll('.route'))d.addEventListener('toggle',()=>{if(d.open)for(const other of card.querySelectorAll('.route[open]'))if(other!==d)other.open=false;});}filter();})();</script><details id='options'><summary>Options and flags</summary><input id="search" aria-label="Filter flags" type="search" placeholder="filter flags, descriptions, examples…"><div class="flags"><article class="flag"><header><code class="syntax">-T</code><div class="sources"><span class="source">--help</span></div></header><p>Disable pseudo-terminal allocation.</p><code class="example">ssh -T</code></article></div><script>document.querySelector('#search').addEventListener('input',event=>{const q=event.target.value.toLowerCase();document.querySelectorAll('.flag').forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(q));});</script></details></body></html>

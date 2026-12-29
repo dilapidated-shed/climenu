@@ -1,0 +1,24 @@
+topic	ssh-shell ssh-key-login ssh-command
+public-key-object	ssh-key-login
+filename	ssh-key-login
+goal	ssh-key-login
+unrelated	(none)
+uninspected	Look for a local key
+absent	Create a key pair on this device
+public-file	Find the matching private key
+multiple	Choose the identity you want to use
+selected-local	Test a fresh login with the selected key
+enroll	Enroll the public half for this account
+admin-route	Ask the account administrator to enroll it
+attempted	Test a fresh login with the selected key
+password	Test a fresh login with the selected key
+same-target	Connect with the accepted key
+other-account	Test a fresh login with the selected key
+other-host	Test a fresh login with the selected key
+other-port	Test a fresh login with the selected key
+other-key	Test a fresh login with the selected key
+no-signer-despite-remote-success	Find the matching private key
+policy	Check the account's permitted sign-in methods
+blocked-before-keygen	Check the account's permitted sign-in methods
+other-policy	Test a fresh login with the selected key
+other-enrollment	Test a fresh login with the selected key

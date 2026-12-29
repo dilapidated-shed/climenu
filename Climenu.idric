@@ -1,6 +1,7 @@
 module Climenu
 
-import Data.String
+import Data.Text
+import Tasks
 
 
 choice origin one_of
@@ -11,7 +12,7 @@ choice origin one_of
 
 
 record Flag where
-  constructor make_flag
+  constructor MakeFlag
   syntax : String
   description : String
   examples : List String
@@ -19,10 +20,11 @@ record Flag where
 
 
 record Command where
-  constructor make_command
+  constructor MakeCommand
   executable : String
   summary : String
   flags : List Flag
+  operations : List Operation
 
 
 drop_gap : List Char → List Char
@@ -77,7 +79,7 @@ parse_flag : String → String → Flag
 parse_flag executable line =
   case split_columns line of
     (syntax, description) =>
-      make_flag syntax description
+      MakeFlag syntax description
         [executable ++ " " ++ preferred_form syntax]
         [help_text]
 
@@ -92,7 +94,7 @@ parse_flags executable (line :: rest) =
 
 parse_help : String → String → Command
 parse_help executable body =
-  make_command executable "" (parse_flags executable (lines body))
+  MakeCommand executable "" (parse_flags executable (lines body)) (operations_for executable)
 
 
 escape_char : Char → String
@@ -147,6 +149,7 @@ render_flag flag =
 
 render_flags : List Flag → String
 render_flags [] = "<p>No options recognized.</p>"
+render_flags [flag] = render_flag flag
 render_flags (flag :: rest) = render_flag flag ++ render_flags rest
 
 
@@ -175,18 +178,97 @@ script =
   "</script>"
 
 
+render_cue : cue → Text
+render_cue (object_class ssh_public_key) = "<i data-object='ssh public key'></i>"
+render_cue (subject word) = "<i data-topic='" ++ escape_html word ++ "'></i>"
+render_cue (intention phrase) = "<i data-goal='" ++ escape_html phrase ++ "'></i>"
+render_cue (filename_suffix suffix) = "<i data-suffix='" ++ escape_html suffix ++ "'></i>"
+
+render_fact : Text → Text → Text
+render_fact label value =
+  "\n<dt>" ++ escape_html label ++ "</dt><dd>" ++ escape_html value ++ "</dd>"
+
+render_route : Route → Text
+render_route route =
+  let card = card_for route.next_move
+  in "\n<details class='route'><summary>" ++ escape_html route.situation ++ "</summary>" ++
+     "\n<section><h4>" ++ escape_html card.heading ++ "</h4><dl>" ++
+     render_fact "Prerequisite" card.requires ++ render_fact "On this device" card.local_effect ++
+     render_fact "On the remote account" card.remote_effect ++
+     render_fact "What to look for" card.observe ++ "</dl>" ++
+     "\n<details class='commands'><summary>Inspect commands</summary>" ++
+     "<p>Example names: reader on host.example, port 22, local key ~/.ssh/work. Substitute your own when typing.</p>" ++
+     render_examples card.examples ++ "<p>Source: " ++ escape_html card.source ++ "</p></details></section></details>"
+
+render_operation : Operation → Text
+render_operation operation =
+  "\n<details class='operation' id='" ++ escape_html operation.identifier ++ "'>" ++
+  "<summary><strong>" ++ escape_html operation.title ++ "</strong><small>" ++
+  escape_html operation.purpose ++ "</small></summary>" ++
+  concat (map render_cue operation.cues) ++
+  "<div class='situations'><h3>What do you know?</h3>" ++
+  concat (map render_route operation.routes) ++ "</div></details>"
+
+task_style : Text
+task_style =
+  "<style>body{max-width:56rem;line-height:1.5;padding:clamp(1rem,4vw,2rem)}" ++
+  "h1{margin-bottom:.25rem}h3,h4,p{margin:.65rem 0}h4{font-size:1.2rem}" ++
+  "#discovery{display:block;box-sizing:border-box;width:100%;padding:.7rem;font:inherit;margin:.35rem 0 1rem}" ++
+  "summary,button{cursor:pointer}summary{padding:.65rem .25rem}.operation{border-top:1px solid GrayText}" ++
+  "small{display:block;font-size:1rem;margin-inline-start:1.1rem}.situations{margin:0 0 1rem 1rem}" ++
+  ".route{border-left:2px solid GrayText;padding-left:.7rem;margin:.4rem 0}.route section{max-width:65ch}" ++
+  "dl{margin:.75rem 0}dt{font-weight:bold}dd{margin:0 0 .55rem}.example{white-space:pre-wrap;overflow-wrap:anywhere}" ++
+  "button{font:inherit;padding:.4rem .8rem;margin:.8rem 0}#options{margin-top:1.5rem}" ++
+  "[hidden]{display:none!important}</style>"
+
+-- Match only the published cues. The query never becomes HTML or command text.
+task_script : Text
+task_script =
+  "<script>(()=>{const input=document.querySelector('#discovery');" ++
+  "const cards=[...document.querySelectorAll('.operation')];" ++
+  "function filter(){const q=input.value.trim().toLowerCase();let count=0;" ++
+  "for(const card of cards){const hit=!q||[...card.querySelectorAll('i')].some(e=>" ++
+  "e.dataset.topic===q||e.dataset.object===q||(e.dataset.goal&&(e.dataset.goal.includes(q)||q.includes(e.dataset.goal)))||(e.dataset.suffix&&q.endsWith(e.dataset.suffix)));" ++
+  "card.hidden=!hit;if(hit)count++;}document.querySelector('#no-match').hidden=count!==0;}" ++
+  "function resume(){for(const d of document.querySelectorAll('.operation[open],.operation details[open]'))d.open=false;input.focus();}" ++
+  "input.addEventListener('input',filter);document.querySelector('#resume').onclick=resume;" ++
+  "document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();resume();}});" ++
+  "for(const card of cards){for(const d of card.querySelectorAll('.route'))d.addEventListener('toggle',()=>{" ++
+  "if(d.open)for(const other of card.querySelectorAll('.route[open]'))if(other!==d)other.open=false;});}filter();})();</script>"
+
+task_browser : List Operation → Text
+task_browser operations =
+  "<main><label for='discovery'>Find an operation</label>" ++
+  "<input type='search' id='discovery' value='ssh' autocomplete='off' spellcheck='false'>" ++
+  "<p>Try ssh, a filename such as work.pub, or “sign in with a key”. Browsing only shows descriptions.</p>" ++
+  "<p id='no-match' role='status' hidden>No matching operation. Clear the search to browse all tasks.</p>" ++
+  concat (map render_operation operations) ++
+  "<button type='button' id='resume'>Return to typing</button></main>" ++ task_script
+
+
+flag_browser : Command → Text
+flag_browser command =
+  "<input id=\"search\" aria-label=\"Filter flags\" type=\"search\" placeholder=\"filter flags, descriptions, examples…\">" ++
+  "<div class=\"flags\">" ++ render_flags command.flags ++ "</div>" ++ script
+
+command_body : Command → Text
+command_body command =
+  case command.operations of
+    [] => "<p>One view of the command instead of a collection of flag formats.</p>" ++ flag_browser command
+    operations => task_browser operations ++ "<details id='options'><summary>Options and flags</summary>" ++
+                  flag_browser command ++ "</details>"
+
 render : Command → String
 render command =
   "<!doctype html><html><head><meta charset=\"utf-8\">" ++
   "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" ++
   "<title>" ++ escape_html command.executable ++ " — climenu</title>" ++ style ++
+  (if null command.operations then "" else task_style) ++
   "</head><body><h1>" ++ escape_html command.executable ++ "</h1>" ++
-  "<p>One view of the command instead of a collection of flag formats.</p>" ++
-  "<input id=\"search\" type=\"search\" placeholder=\"filter flags, descriptions, examples…\">" ++
-  "<main class=\"flags\">" ++ render_flags command.flags ++ "</main>" ++
-  script ++ "</body></html>"
+  command_body command ++ "</body></html>"
 
 
+export
 climenu : String → String → String
 climenu executable help =
   render (parse_help executable help)

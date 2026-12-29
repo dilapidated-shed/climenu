@@ -1,0 +1,266 @@
+module Tasks
+
+import Data.Text
+
+public export
+choice object_kind one_of
+  ssh_public_key
+
+public export
+choice cue one_of
+  subject Text
+  intention Text
+  filename_suffix Text
+  object_class object_kind
+
+public export
+choice move one_of
+  open_shell
+  run_command
+  inspect_keys
+  create_key
+  select_key
+  find_signer
+  enroll_public_key
+  request_enrollment
+  verify_key
+  connect_with_key
+  ask_about_policy
+
+public export
+record MoveCard where
+  constructor DescribeMove
+  heading : Text
+  requires : Text
+  local_effect : Text
+  remote_effect : Text
+  observe : Text
+  examples : List Text
+  source : Text
+
+public export
+record Route where
+  constructor WhenKnown
+  situation : Text
+  next_move : move
+
+public export
+record Operation where
+  constructor Offer
+  identifier : Text
+  title : Text
+  purpose : Text
+  cues : List cue
+  routes : List Route
+
+public export
+record Destination where
+  constructor AccountAt
+  account : Text
+  host : Text
+  port : Number
+
+public export
+record Identity where
+  constructor KeyFor
+  fingerprint : Text
+  destination : Destination
+
+public export
+choice local_key one_of
+  not_inspected
+  no_suitable_key
+  public_copy_only
+  candidates
+  selected_signer Text
+
+public export
+choice enrollment_path one_of
+  authorized_login
+  account_administrator
+
+public export
+choice remote_evidence one_of
+  no_report
+  needs_enrollment Identity enrollment_path
+  enrollment_attempted Identity
+  account_password_worked
+  authenticated_with_key Identity
+  keys_disallowed Destination
+
+same_destination : Destination → Destination → Bool
+same_destination chosen observed =
+  chosen.account ≟ observed.account && chosen.host ≟ observed.host &&
+  chosen.port ≟ observed.port
+
+same_identity : Identity → Identity → Bool
+same_identity chosen observed =
+  chosen.fingerprint ≟ observed.fingerprint &&
+  same_destination chosen.destination observed.destination
+
+enroll_via : enrollment_path → move
+enroll_via authorized_login = enroll_public_key
+enroll_via account_administrator = request_enrollment
+
+remote_move : Identity → remote_evidence → move
+remote_move chosen (authenticated_with_key observed) =
+  if same_identity chosen observed then connect_with_key else verify_key
+remote_move chosen (needs_enrollment observed path) =
+  if same_identity chosen observed then enroll_via path else verify_key
+remote_move chosen _ = verify_key
+
+local_move : local_key → Destination → remote_evidence → move
+local_move not_inspected _ _ = inspect_keys
+local_move no_suitable_key _ _ = create_key
+local_move public_copy_only _ _ = find_signer
+local_move candidates _ _ = select_key
+local_move (selected_signer fingerprint) destination report =
+  remote_move (KeyFor fingerprint destination) report
+
+export
+key_move : local_key → Destination → remote_evidence → move
+key_move available destination (keys_disallowed observed) =
+  if same_destination destination observed
+     then ask_about_policy
+     else local_move available destination no_report
+key_move available destination report = local_move available destination report
+
+-- Direct host and file-backed identities. Ignore extra configured identities,
+-- certificates, agent identities and existing multiplexed sessions for the test.
+direct_options : Text
+direct_options = "-F /dev/null -S none -o IdentitiesOnly=yes -o IdentityAgent=none -o CertificateFile=none -o PreferredAuthentications=publickey -o 'IdentityFile=~/.ssh/work' -p 22 reader@host.example"
+
+show_fingerprint : Text
+show_fingerprint = "ssh-keygen -lf ~/.ssh/work.pub"
+
+client_manual : Text
+client_manual = "OpenSSH ssh(1), AUTHENTICATION; ssh_config(5), IdentityFile, PreferredAuthentications and ControlPath"
+
+key_manual : Text
+key_manual = "OpenSSH ssh-keygen(1), -f, -l, -t and -y"
+
+export
+card_for : move → MoveCard
+card_for open_shell = DescribeMove "Open a remote shell"
+  "You know the account, host and an accepted way to sign in."
+  "Opens an interactive client. The first connection can prompt to record the server host key."
+  "Starts a shell on that account."
+  "Verify the server fingerprint with a trusted source when first prompted. An account password is sufficient for this route."
+  ["ssh -p 22 reader@host.example"] client_manual
+card_for run_command = DescribeMove "Run one remote command"
+  "Your account permits remote commands."
+  "Displays the command output here."
+  "Runs hostname under the named account and ends the session."
+  "Read the remote hostname in the output."
+  ["ssh -p 22 reader@host.example hostname"] client_manual
+card_for inspect_keys = DescribeMove "Look for a local key"
+  "Start on the device you will sign in from."
+  "Lists filenames in your SSH directory. A key may also live elsewhere."
+  "None."
+  "A .pub file identifies a candidate. Check which private key you can use before asking what the account accepts."
+  ["ls -a ~/.ssh"] key_manual
+card_for create_key = DescribeMove "Create a key pair on this device"
+  "Choose an unused filename in your SSH directory. Decline any overwrite prompt."
+  "Writes the private key (work) and public half (work.pub). An optional passphrase protects the private file."
+  "None."
+  "Record the new public fingerprint. You can now select this identity and check whether the account accepts it."
+  ["ssh-keygen -t ed25519 -f ~/.ssh/work", show_fingerprint] key_manual
+card_for select_key = DescribeMove "Choose the identity you want to use"
+  "You have several candidate keys. Inspect the fingerprint of each public key."
+  "Reads the selected public file and derives the public half from its private file for comparison."
+  "None."
+  "The two SHA256 fingerprints should match. Repeat for another filename if needed. This establishes a local pair."
+  [show_fingerprint, "ssh-keygen -y -f ~/.ssh/work | ssh-keygen -lf -"] key_manual
+card_for find_signer = DescribeMove "Find the matching private key"
+  "You recognize the public file. Its matching private half must be available on the signing device."
+  "Compares public fingerprints locally. An encrypted private key may ask for its local passphrase."
+  "None."
+  "When the fingerprints match, choose the situation for a selected key. If you have no usable private key, choose the new-key route."
+  [show_fingerprint, "ssh-keygen -y -f ~/.ssh/work | ssh-keygen -lf -"] key_manual
+card_for enroll_public_key = DescribeMove "Enroll the public half for this account"
+  "The account permits key login, this key needs enrollment, you have an authorized login, and ssh-copy-id is installed."
+  "Reads the selected .pub file and connects. Keep its private half here."
+  "May add that public key to reader's authorized keys on host.example."
+  "An enrollment attempt is grounds to test a fresh login. The login used to install the key may have used your account password."
+  ["ssh-copy-id -i ~/.ssh/work.pub -p 22 reader@host.example"] "ssh-copy-id(1), DESCRIPTION and -i"
+card_for request_enrollment = DescribeMove "Ask the account administrator to enroll it"
+  "Key login is permitted. Use this path if you need an administrator or your client lacks ssh-copy-id."
+  "Displays the public line to send by the account's approved route."
+  "The administrator can authorize that line for reader on host.example."
+  "After the administrator confirms enrollment, test the chosen key on a fresh connection."
+  ["cat ~/.ssh/work.pub", show_fingerprint] "OpenSSH sshd(8), AUTHORIZED_KEYS FILE FORMAT"
+card_for verify_key = DescribeMove "Test a fresh login with the selected key"
+  "Use the direct hostname, port, account and matching private file. This example bypasses SSH configuration. Check the server fingerprint separately."
+  "Opens a fresh connection. A local key passphrase unlocks the private file. First use may record the server host key."
+  "Attempts public-key authentication and requests a shell. No account password fallback is enabled."
+  "Compare the accepted and signing fingerprint in verbose output to the public fingerprint, then look for authentication using publickey on this connection. A key offer, password login or exit code alone leaves acceptance unknown. Leave the shell with exit."
+  [show_fingerprint, "ssh -vvv " ++ direct_options] client_manual
+card_for connect_with_key = DescribeMove "Connect with the accepted key"
+  "You observed this key authenticate a fresh session for this account, host and port."
+  "Uses the selected private file. It can prompt for its passphrase."
+  "Opens the account's shell if the key is still accepted."
+  "If a later login fails, revisit verification. Server policy and authorization can change."
+  ["ssh " ++ direct_options] client_manual
+card_for ask_about_policy = DescribeMove "Check the account's permitted sign-in methods"
+  "The account administrator reports that public-key login is disabled for this destination."
+  "Displays the local client configuration. It cannot establish the server policy."
+  "None. Only the account operator can confirm or change server policy."
+  "Use an approved login method or ask the operator whether they can enable public-key authentication."
+  ["ssh -G -p 22 reader@host.example"] client_manual
+
+export
+key_operation : Operation
+key_operation =
+  let destination = AccountAt "reader" "host.example" 22
+      identity = KeyFor "selected fingerprint" destination
+      selected = selected_signer identity.fingerprint
+      route = \label, local, evidence => WhenKnown label (key_move local destination evidence)
+  in Offer "ssh-key-login" "Sign in with a key"
+    "Use a key for this account next time. Start with what you know about the device and the account."
+    [subject "ssh", intention "sign in with a key", intention "sign in next time with a key",
+     intention "key authentication", intention "switch from password to key", filename_suffix ".pub", object_class ssh_public_key]
+    [route "I haven't looked for keys yet" not_inspected no_report,
+     route "I have no suitable key" no_suitable_key no_report,
+     route "I recognize a .pub file" public_copy_only no_report,
+     route "I have several keys to choose from" candidates no_report,
+     route "I selected a key; acceptance is unknown" selected no_report,
+     route "This key needs enrollment; I have an authorized login" selected (needs_enrollment identity authorized_login),
+     route "This key needs enrollment through an administrator" selected (needs_enrollment identity account_administrator),
+     route "Enrollment was attempted" selected (enrollment_attempted identity),
+     route "I signed in with the account password" selected account_password_worked,
+     route "This key authenticated this account on a fresh connection" selected (authenticated_with_key identity),
+     route "This account disallows key login" selected (keys_disallowed destination)]
+
+catalogue : List Operation
+catalogue =
+  [Offer "ssh-shell" "Open a remote shell" "Work interactively on the remote machine using an accepted login."
+     [subject "ssh", intention "open a remote shell"] [WhenKnown "I can already sign in" open_shell],
+   key_operation,
+   Offer "ssh-command" "Run one remote command" "Get a result from that machine and return to your prompt."
+     [subject "ssh", intention "run one remote command"] [WhenKnown "I can already sign in" run_command]]
+
+
+public export
+choice recognition one_of
+  known_subject Text
+  named_goal Text
+  known_filename Text
+  known_object object_kind
+
+matches : recognition → cue → Bool
+matches (known_subject word) (subject topic) = toLower (trim word) ≟ topic
+matches (known_filename path) (filename_suffix ending) = isSuffixOf ending (toLower (trim path))
+matches (named_goal words) (intention phrase) =
+  let query = toLower (trim words)
+  in if query ≟ "" then False else isInfixOf query phrase || isInfixOf phrase query
+matches (known_object ssh_public_key) (object_class ssh_public_key) = True
+matches _ _ = False
+
+-- Consumers can start from any recognition, with no command/help context.
+export
+discover : recognition → List Operation
+discover entry = filter (\operation => any (matches entry) operation.cues) catalogue
+
+export
+operations_for : Text → List Operation
+operations_for executable = discover (known_subject executable)

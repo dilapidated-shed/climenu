@@ -1,0 +1,62 @@
+module Fixture
+
+import Climenu
+import Data.Text
+import Tasks
+
+-- Only the executable name and supplied help text enter Climenu.
+export
+page : IO ()
+page = putStrLn (climenu "ssh" "  -T  Disable pseudo-terminal allocation.")
+
+export
+ordinary_page : IO ()
+ordinary_page = putStrLn (climenu "sample" "  -o, --output <FILE>  Write <result> & exit.")
+
+selected_account : Destination
+selected_account = AccountAt "reader" "host.example" 22
+
+selected_key : Identity
+selected_key = KeyFor "local-fingerprint" selected_account
+
+signer : local_key
+signer = selected_signer selected_key.fingerprint
+
+decision : Text → local_key → remote_evidence → Text
+decision label available report =
+  let card = card_for (key_move available selected_account report)
+  in label ++ "\t" ++ card.heading
+
+found : Text → recognition → Text
+found label recognized =
+  case discover recognized of
+    [] => label ++ "\t(none)"
+    results => label ++ "\t" ++ unwords (map (.identifier) results)
+
+export
+decisions : IO ()
+decisions = putStr $ unlines
+  [found "topic" (known_subject "ssh"),
+   found "public-key-object" (known_object ssh_public_key),
+   found "filename" (known_filename "/keys/old laptop.pub"),
+   found "goal" (named_goal "I want to sign in with a key"),
+   found "unrelated" (known_filename "budget.txt"),
+   decision "uninspected" not_inspected no_report,
+   decision "absent" no_suitable_key no_report,
+   decision "public-file" public_copy_only no_report,
+   decision "multiple" candidates no_report,
+   decision "selected-local" signer no_report,
+   decision "enroll" signer (needs_enrollment selected_key authorized_login),
+   decision "admin-route" signer (needs_enrollment selected_key account_administrator),
+   decision "attempted" signer (enrollment_attempted selected_key),
+   decision "password" signer account_password_worked,
+   decision "same-target" signer (authenticated_with_key selected_key),
+   decision "other-account" signer (authenticated_with_key (KeyFor "local-fingerprint" (AccountAt "other" "host.example" 22))),
+   decision "other-host" signer (authenticated_with_key (KeyFor "local-fingerprint" (AccountAt "reader" "other.example" 22))),
+   decision "other-port" signer (authenticated_with_key (KeyFor "local-fingerprint" (AccountAt "reader" "host.example" 2222))),
+   decision "other-key" signer (authenticated_with_key (KeyFor "another-fingerprint" selected_account)),
+   decision "no-signer-despite-remote-success" public_copy_only (authenticated_with_key selected_key),
+   decision "policy" signer (keys_disallowed selected_account),
+   decision "blocked-before-keygen" no_suitable_key (keys_disallowed selected_account),
+   decision "other-policy" signer (keys_disallowed (AccountAt "reader" "other.example" 22)),
+   decision "other-enrollment" signer (needs_enrollment (KeyFor "other" selected_account) authorized_login)]
